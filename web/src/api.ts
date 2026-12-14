@@ -1,0 +1,35 @@
+import type { Project, ProjectSettings, Scene } from '../../remotion/types.ts';
+
+export interface Job { id: string; kind: string; label: string; status: 'running' | 'done' | 'error'; progress: number; message: string; error?: string }
+export interface ProviderInfo { kind: string; id: string; name: string; cost: 'free' | 'paid' | 'local'; verified: boolean; note?: string; unavailable: string | null }
+export interface Voice { id: string; name: string; lang: string; gender?: string }
+
+async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => ({ error: `Server returned ${res.status}` }));
+  if (!res.ok) throw new Error(data.error ?? `Server returned ${res.status}`);
+  return data as T;
+}
+
+export const api = {
+  projects: () => req<Project[]>('GET', '/api/projects'),
+  project: (id: string) => req<Project>('GET', `/api/projects/${id}`),
+  create: (title: string, settings: Partial<ProjectSettings>) => req<Project>('POST', '/api/projects', { title, settings }),
+  remove: (id: string) => req<void>('DELETE', `/api/projects/${id}`),
+  patch: (id: string, body: { title?: string; settings?: Partial<ProjectSettings>; brief?: Project['brief']; scenes?: Scene[] }) => req<Project>('PATCH', `/api/projects/${id}`, body),
+  providers: () => req<ProviderInfo[]>('GET', '/api/providers'),
+  voices: (provider: string, lang: string) => req<Voice[]>('GET', `/api/voices?provider=${provider}&lang=${encodeURIComponent(lang)}`),
+  storyboard: (id: string, provider: string) => req<Job>('POST', `/api/projects/${id}/storyboard`, { provider }),
+  assets: (id: string, body: { sceneIds?: string[]; voice?: boolean; visual?: boolean }) => req<Job>('POST', `/api/projects/${id}/assets`, body),
+  music: (id: string, provider: string, prompt: string) => req<Job>('POST', `/api/projects/${id}/music`, { provider, prompt }),
+  render: (id: string, aspect: string, quality: string) => req<Job>('POST', `/api/projects/${id}/render`, { aspect, quality }),
+  jobs: (id: string) => req<Job[]>('GET', `/api/projects/${id}/jobs`),
+  async upload(id: string, file: File, purpose: string, scene?: string): Promise<Project> {
+    const qs = new URLSearchParams({ purpose, name: file.name, ...(scene ? { scene } : {}) });
+    const res = await fetch(`/api/projects/${id}/upload?${qs}`, { method: 'POST', body: file });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error ?? 'Upload failed');
+    return data;
+  },
+};

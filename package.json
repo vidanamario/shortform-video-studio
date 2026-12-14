@@ -1,0 +1,48 @@
+{
+  "name": "shortform-video-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local AI short-form video studio: idea or script to finished vertical video, with swappable AI providers.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node server/index.ts",
+    "build": "vite build",
+    "start": "node server/index.ts --prod",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"tests/*.test.ts\"",
+    "remotion:studio": "remotion studio remotion/index.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@fontsource/montserrat": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "@remotion/bundler": "^4.0.550",
+    "@remotion/cli": "^4.0.550",
+    "@remotion/player": "^4.0.550",
+    "@remotion/renderer": "^4.0.550",
+    "@remotion/transitions": "^4.0.550",
+    "adm-zip": "^0.6.1",
+    "express": "^5.3.0",
+    "msedge-tts": "^2.1.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.550"
+  },
+  "devDependencies": {
+    "@types/adm-zip": "^0.5.8",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3"
+  },
+  "allowScripts": {
+    "esbuild@0.28.1": true,
+    "msedge-tts": false
+  }
+}

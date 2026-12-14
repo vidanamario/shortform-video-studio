@@ -1,0 +1,12 @@
+node_modules/
+web/dist/
+.bundle/
+data/
+.env
+.env.*
+!.env.example
+.playwright-mcp/
+*.log
+*.raw.mp4
+.DS_Store
+Thumbs.db
