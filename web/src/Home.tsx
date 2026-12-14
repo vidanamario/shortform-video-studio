@@ -4,41 +4,38 @@ import { IMAGE_STYLES, STYLES } from '../../remotion/types.ts';
 import { api, type Voice } from './api.ts';
 import { FORMATS, Field, LANGUAGES, Select } from './ui.tsx';
 
-export function Home({ open }: { open: (id: string) => void }) {
-  const [projects, setProjects] = useState<Project[] | null>(null);
-  const [error, setError] = useState('');
-  const [creating, setCreating] = useState(false);
-  useEffect(() => { api.projects().then(setProjects).catch((e) => setError(e.message)); }, []);
-
+export function Home({ projects, error, open }: { projects: Project[] | null; error: string; open: (id: string) => void }) {
   return (
-    <main className="home">
-      <header className="home-head">
-        <h1>Shortform Studio</h1>
-        <p>Turn an idea or a script into a finished vertical video. Your projects live in the <code>data</code> folder on this computer.</p>
-      </header>
+    <main className="doc">
+      <h1 className="page-title">All videos</h1>
+      <p className="lede">Turn a news article, a note or an idea into a vertical video for Reels, TikTok and Shorts. The free tools are already set up.</p>
+      <ol className="callout steps-how">
+        <li><strong>New video</strong>: pick a format and a voice.</li>
+        <li><strong>Brief</strong>: paste an article, a note or a link, then press <em>Write storyboard</em>.</li>
+        <li><strong>Storyboard</strong>: check the scenes and press <em>Generate voices and visuals</em>.</li>
+        <li><strong>Edit</strong> and <strong>Export</strong>: watch the preview, then press <em>Export MP4</em>.</li>
+      </ol>
       {error && <p className="error">{error}</p>}
-      {creating ? <NewProject onCancel={() => setCreating(false)} onCreated={(p) => open(p.id)} /> : (
-        <section className="project-grid">
-          <button className="project-new" onClick={() => setCreating(true)}>
-            <span className="plus" aria-hidden>+</span>
-            New video
+      <div className="gallery-head">
+        <h2>{projects ? `${projects.length} video${projects.length === 1 ? '' : 's'}` : 'Loading…'}</h2>
+        <a className="btn primary" href="#/new">New video</a>
+      </div>
+      <section className="gallery">
+        {projects?.map((p) => (
+          <button key={p.id} className="card" onClick={() => open(p.id)}>
+            <span className="card-cover">
+              {p.renders[0] ? <video src={`/media/${p.id}/${p.renders[0].file}#t=1`} muted preload="metadata" /> : <span className="muted small">{p.scenes.length ? `${p.scenes.length} scenes` : 'No scenes yet'}</span>}
+            </span>
+            <span className="card-title">{p.title}</span>
+            <span className="card-meta">{FORMATS.find((f) => f.at(0) === p.settings.format)?.[1]}, {p.settings.aspect}, edited {new Date(p.updatedAt).toLocaleDateString()}</span>
           </button>
-          {projects?.map((p) => (
-            <button key={p.id} className="project-card" onClick={() => open(p.id)}>
-              <span className={`frame frame-${p.settings.aspect.replace(':', 'x')}`} style={{ background: STYLES[p.settings.style]?.backgrounds[0] }}>
-                {p.renders[0] ? <video src={`/media/${p.id}/${p.renders[0].file}#t=1`} muted preload="metadata" /> : <span className="frame-empty">{p.scenes.length ? `${p.scenes.length} scenes` : 'No scenes yet'}</span>}
-              </span>
-              <span className="project-title">{p.title}</span>
-              <span className="project-meta">{FORMATS.find((f) => f.at(0) === p.settings.format)?.[1]}, {p.settings.aspect}, edited {new Date(p.updatedAt).toLocaleDateString()}</span>
-            </button>
-          ))}
-        </section>
-      )}
+        ))}
+      </section>
     </main>
   );
 }
 
-function NewProject({ onCancel, onCreated }: { onCancel: () => void; onCreated: (p: Project) => void }) {
+export function NewProject({ onCancel, onCreated }: { onCancel: () => void; onCreated: (p: Project) => void }) {
   const [title, setTitle] = useState('');
   const [s, setS] = useState<Partial<ProjectSettings>>({ format: 'explainer', aspect: '9:16', targetDuration: 45, style: 'pulse', imageStyle: 'flat-vector', language: 'es-MX', voice: 'es-MX-JorgeNeural' });
   const [voices, setVoices] = useState<Voice[]>([]);
@@ -63,8 +60,9 @@ function NewProject({ onCancel, onCreated }: { onCancel: () => void; onCreated: 
   };
 
   return (
-    <section className="panel new-project">
-      <h2>New video</h2>
+    <main className="doc">
+      <h1 className="page-title">New video</h1>
+      <h2>Format</h2>
       <div className="format-pick" role="radiogroup" aria-label="Format">
         {FORMATS.map(([id, name, desc]) => (
           <button key={id} role="radio" aria-checked={s.format === id} className={`format${s.format === id ? ' on' : ''}`} onClick={() => set({ format: id as ProjectSettings['format'] })}>
@@ -72,8 +70,9 @@ function NewProject({ onCancel, onCreated }: { onCancel: () => void; onCreated: 
           </button>
         ))}
       </div>
-      <div className="grid">
-        <Field label="Working title" wide><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Leave empty to let the storyboard name it" /></Field>
+      <h2>Settings</h2>
+      <div className="props">
+        <Field label="Working title"><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Leave empty to let the storyboard name it" /></Field>
         <Field label="Aspect ratio"><Select<Aspect> value={s.aspect!} onChange={(v) => set({ aspect: v })} options={[['9:16', '9:16 vertical'], ['1:1', '1:1 square'], ['16:9', '16:9 landscape']]} /></Field>
         <Field label="Target length"><Select value={String(s.targetDuration)} onChange={(v) => set({ targetDuration: Number(v) })} options={[['15', '15 seconds'], ['30', '30 seconds'], ['45', '45 seconds'], ['60', '60 seconds'], ['90', '90 seconds']]} /></Field>
         {s.format === 'explainer'
@@ -84,9 +83,9 @@ function NewProject({ onCancel, onCreated }: { onCancel: () => void; onCreated: 
       </div>
       {error && <p className="error">{error}</p>}
       <div className="actions">
-        <button className="btn" onClick={onCancel}>Cancel</button>
-        <button className="btn primary" onClick={create} disabled={busy || !s.voice}>{busy ? 'Creating…' : 'Create project'}</button>
+        <button className="btn ghost" onClick={onCancel}>Cancel</button>
+        <button className="btn primary" onClick={create} disabled={busy || !s.voice}>{busy ? 'Creating…' : 'Create video'}</button>
       </div>
-    </section>
+    </main>
   );
 }

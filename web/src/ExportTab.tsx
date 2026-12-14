@@ -18,7 +18,7 @@ export function ExportTab({ ctx }: { ctx: StudioCtx }) {
     <main className="tab export">
       <section className="panel">
         <h2>Export</h2>
-        <div className="grid">
+        <div className="props">
           <Field label="Aspect ratio" hint={aspect !== s.aspect ? 'Layouts adapt; check the result.' : undefined}>
             <Select<Aspect> value={aspect} onChange={setAspect} options={[['9:16', '9:16 for Reels, TikTok, Shorts'], ['1:1', '1:1 for feeds'], ['16:9', '16:9 for YouTube']]} />
           </Field>

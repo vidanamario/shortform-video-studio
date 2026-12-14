@@ -14,8 +14,8 @@ function openAICompatible(o: {
   return {
     kind: 'llm', id: o.id, name: o.name, cost: o.cost, verified: o.verified, note: o.note,
     async unavailable() {
-      if (o.needsKey && !o.key()) return `Set ${o.id.toUpperCase()}_API_KEY in .env.`;
-      if (!o.model()) return `Set ${o.id.toUpperCase()}_MODEL in .env.`;
+      if (o.needsKey && !o.key()) return 'Add the API key in Settings.';
+      if (!o.model()) return 'Add a model name in Settings.';
       if (o.id === 'ollama') {
         try { await fetch(o.url().replace(/\/v1\/chat\/completions$/, '/api/tags'), { signal: AbortSignal.timeout(1500) }); }
         catch { return 'Ollama is not running. Start it with "ollama serve".'; }
@@ -72,7 +72,7 @@ export const anthropicLLM: LLMProvider = {
   kind: 'llm', id: 'anthropic', name: 'Claude (Anthropic)', cost: 'paid', verified: false,
   note: 'Best storyboards. Uses ANTHROPIC_MODEL (default claude-opus-5-5).',
   async unavailable() {
-    return hasAnthropicCredentials() ? null : 'Run "ant auth login" or set ANTHROPIC_API_KEY in .env.';
+    return hasAnthropicCredentials() ? null : 'Add your Claude API key in Settings, or run "ant auth login".';
   },
   async complete(system, user) {
     const client = new Anthropic();

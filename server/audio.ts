@@ -7,23 +7,25 @@ import { config, paths } from './config.ts';
 
 const run = promisify(execFile);
 
+const notFound = 'FFmpeg was not found. Run "npm install" again, or set FFMPEG_PATH in .env to your own FFmpeg.';
+
 export async function ffmpeg(args: string[]) {
   try { await run(config.ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', ...args], { maxBuffer: 1 << 24 }); }
   catch (e) {
     const err = e as NodeJS.ErrnoException & { stderr?: string };
-    if (err.code === 'ENOENT') throw new Error('FFmpeg was not found. Install it and make sure "ffmpeg" is on your PATH, or set FFMPEG_PATH in .env.');
+    if (err.code === 'ENOENT') throw new Error(notFound);
     throw new Error(`FFmpeg failed: ${err.stderr?.trim() || err.message}`);
   }
 }
 
+// `ffmpeg -i` with no output exits with an error but prints the container duration, so no ffprobe is needed.
 export async function mediaDuration(file: string): Promise<number> {
-  try {
-    const { stdout } = await run(config.ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file]);
-    return parseFloat(stdout.trim()) || 0;
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') throw new Error('ffprobe was not found. Install FFmpeg or set FFPROBE_PATH in .env.');
-    throw e;
-  }
+  const stderr = await run(config.ffmpeg, ['-hide_banner', '-i', file], { maxBuffer: 1 << 22 }).then((r) => r.stderr, (e) => {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') throw new Error(notFound);
+    return String((e as { stderr?: string }).stderr ?? '');
+  });
+  const m = /Duration: (\d+):(\d+):([\d.]+)/.exec(stderr);
+  return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : 0;
 }
 
 const SFX: Record<string, string[]> = {

@@ -91,7 +91,7 @@ export function Studio({ id, tab, go, home }: { id: string; tab: Tab; go: (t: Ta
     } catch (e) { setError((e as Error).message); }
   };
 
-  if (!project) return <main className="studio-loading">{error ? <p className="error">{error} <button className="btn" onClick={home}>Back to projects</button></p> : 'Opening project…'}</main>;
+  if (!project) return <main className="studio-loading">{error ? <p className="error">{error} <button className="btn" onClick={home}>Back to all videos</button></p> : 'Opening project…'}</main>;
 
   const ctx: StudioCtx = {
     project, providers, jobs, edit, editScene, run, go, save: flush,
@@ -102,16 +102,12 @@ export function Studio({ id, tab, go, home }: { id: string; tab: Tab; go: (t: Ta
   const active = jobs.filter((j) => j.status === 'running');
 
   return (
-    <div className="studio">
+    <>
       <header className="topbar">
-        <button className="btn ghost" onClick={async () => { await flush(); home(); }} aria-label="Back to projects">Projects</button>
-        <input className="title-input" value={project.title} onChange={(e) => edit({ title: e.target.value })} aria-label="Project title" />
-        <nav className="steps" aria-label="Steps">
-          {TABS.map(([t, label], i) => (
-            <button key={t} className={`step${tab === t ? ' on' : ''}`} aria-current={tab === t ? 'step' : undefined} onClick={() => { flush(); go(t); }}>
-              <span className="step-n">{i + 1}</span>{label}
-            </button>
-          ))}
+        <nav className="crumbs" aria-label="Breadcrumb">
+          <button className="crumb" onClick={async () => { await flush(); home(); }}>All videos</button>
+          <span aria-hidden>/</span>
+          <span className="crumb-now">{project.title}</span>
         </nav>
         <div className="jobs" aria-live="polite">
           {active.map((j) => (
@@ -122,11 +118,21 @@ export function Studio({ id, tab, go, home }: { id: string; tab: Tab; go: (t: Ta
           ))}
         </div>
       </header>
-      {error && <div className="banner error" role="alert">{error}<button className="btn ghost" onClick={() => setError('')}>Dismiss</button></div>}
-      {tab === 'brief' && <BriefTab ctx={ctx} />}
-      {tab === 'storyboard' && <StoryboardTab ctx={ctx} />}
-      {tab === 'edit' && <EditTab ctx={ctx} />}
-      {tab === 'export' && <ExportTab ctx={ctx} />}
-    </div>
+      <div className={`doc${tab === 'edit' || tab === 'storyboard' ? ' wide' : ''}`}>
+        <input className="page-title" value={project.title} onChange={(e) => edit({ title: e.target.value })} aria-label="Video title" />
+        <nav className="views" aria-label="Steps">
+          {TABS.map(([t, label], i) => (
+            <button key={t} className={`view${tab === t ? ' on' : ''}`} aria-current={tab === t ? 'step' : undefined} onClick={() => { flush(); go(t); }}>
+              <span className="view-n">{i + 1}</span>{label}
+            </button>
+          ))}
+        </nav>
+        {error && <div className="banner error" role="alert"><span>{error}</span><button className="btn ghost small" onClick={() => setError('')}>Dismiss</button></div>}
+        {tab === 'brief' && <BriefTab ctx={ctx} />}
+        {tab === 'storyboard' && <StoryboardTab ctx={ctx} />}
+        {tab === 'edit' && <EditTab ctx={ctx} />}
+        {tab === 'export' && <ExportTab ctx={ctx} />}
+      </div>
+    </>
   );
 }

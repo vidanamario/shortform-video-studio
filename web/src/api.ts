@@ -2,6 +2,7 @@ import type { Project, ProjectSettings, Scene } from '../../remotion/types.ts';
 
 export interface Job { id: string; kind: string; label: string; status: 'running' | 'done' | 'error'; progress: number; message: string; error?: string }
 export interface ProviderInfo { kind: string; id: string; name: string; cost: 'free' | 'paid' | 'local'; verified: boolean; note?: string; unavailable: string | null }
+export interface SettingInfo { name: string; label: string; group: string; secret: boolean; placeholder?: string; link?: string; set: boolean; value: string }
 export interface Voice { id: string; name: string; lang: string; gender?: string }
 
 async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -19,7 +20,10 @@ export const api = {
   remove: (id: string) => req<void>('DELETE', `/api/projects/${id}`),
   patch: (id: string, body: { title?: string; settings?: Partial<ProjectSettings>; brief?: Project['brief']; scenes?: Scene[] }) => req<Project>('PATCH', `/api/projects/${id}`, body),
   providers: () => req<ProviderInfo[]>('GET', '/api/providers'),
+  settings: () => req<SettingInfo[]>('GET', '/api/settings'),
+  saveSetting: (name: string, value: string) => req<SettingInfo[]>('PUT', `/api/settings/${name}`, { value }),
   voices: (provider: string, lang: string) => req<Voice[]>('GET', `/api/voices?provider=${provider}&lang=${encodeURIComponent(lang)}`),
+  readSource: (id: string, url: string) => req<Project>('POST', `/api/projects/${id}/source`, { url }),
   storyboard: (id: string, provider: string) => req<Job>('POST', `/api/projects/${id}/storyboard`, { provider }),
   assets: (id: string, body: { sceneIds?: string[]; voice?: boolean; visual?: boolean }) => req<Job>('POST', `/api/projects/${id}/assets`, body),
   music: (id: string, provider: string, prompt: string) => req<Job>('POST', `/api/projects/${id}/music`, { provider, prompt }),

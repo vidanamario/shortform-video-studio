@@ -48,7 +48,7 @@ const dataUri = (file: string) => `data:image/${path.extname(file).slice(1).repl
 export const falImage: ImageProvider = {
   kind: 'image', id: 'fal', name: 'fal.ai (FLUX and others)', cost: 'paid', verified: false,
   note: 'Model set by FAL_IMAGE_MODEL (default fal-ai/flux/schnell, about $0.003 per image).',
-  async unavailable() { return falKey() ? null : 'Set FAL_KEY in .env.'; },
+  async unavailable() { return falKey() ? null : 'Add your fal.ai key in Settings.'; },
   async generate({ prompt, width, height, seed, outFile }) {
     const out = await falRun(config.env('FAL_IMAGE_MODEL', 'fal-ai/flux/schnell'), { prompt, seed, num_images: 1, image_size: { width, height } });
     const url = (out.images as { url: string }[] | undefined)?.[0]?.url;
@@ -61,8 +61,8 @@ export const falVideo: VideoProvider = {
   kind: 'video', id: 'fal', name: 'fal.ai image-to-video (Kling, Wan, Seedance...)', cost: 'paid', verified: false,
   note: 'Animates the scene image. Model set by FAL_VIDEO_MODEL. Roughly $0.05-0.30 per second of video.',
   async unavailable() {
-    if (!falKey()) return 'Set FAL_KEY in .env.';
-    return config.env('FAL_VIDEO_MODEL') ? null : 'Set FAL_VIDEO_MODEL in .env (an image-to-video model id from fal.ai/models).';
+    if (!falKey()) return 'Add your fal.ai key in Settings.';
+    return config.env('FAL_VIDEO_MODEL') ? null : 'Add a fal.ai video model in Settings (an image-to-video model id from fal.ai/models).';
   },
   async animate({ imageFile, prompt, seconds, outFile }) {
     const out = await falRun(config.env('FAL_VIDEO_MODEL'), { prompt, image_url: dataUri(imageFile), duration: String(seconds <= 5 ? 5 : 10) });
@@ -82,7 +82,7 @@ export const ambientMusic: MusicProvider = {
 export const elevenLabsMusic: MusicProvider = {
   kind: 'music', id: 'elevenlabs', name: 'ElevenLabs Music', cost: 'paid', verified: false,
   note: 'Generated instrumental from a text prompt. About $0.15 per minute; needs a paid ElevenLabs plan.',
-  async unavailable() { return config.env('ELEVENLABS_API_KEY') ? null : 'Set ELEVENLABS_API_KEY in .env.'; },
+  async unavailable() { return config.env('ELEVENLABS_API_KEY') ? null : 'Add your ElevenLabs key in Settings.'; },
   async compose(prompt, seconds, outFile) {
     const res = await call('ElevenLabs Music', 'https://api.elevenlabs.io/v1/music', {
       method: 'POST', headers: { 'xi-api-key': config.env('ELEVENLABS_API_KEY'), 'Content-Type': 'application/json' },

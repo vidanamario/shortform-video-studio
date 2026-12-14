@@ -84,7 +84,7 @@ const elevenKey = () => config.env('ELEVENLABS_API_KEY');
 export const elevenLabsTTS: TTSProvider = {
   kind: 'tts', id: 'elevenlabs', name: 'ElevenLabs', cost: 'paid', verified: false,
   note: 'Most natural voices and voice cloning. Uses the with-timestamps endpoint for exact captions.',
-  async unavailable() { return elevenKey() ? null : 'Set ELEVENLABS_API_KEY in .env.'; },
+  async unavailable() { return elevenKey() ? null : 'Add your ElevenLabs key in Settings.'; },
   async voices() {
     const res = await call('ElevenLabs', 'https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': elevenKey() } });
     const data = await res.json() as { voices: { voice_id: string; name: string; labels?: Record<string, string> }[] };

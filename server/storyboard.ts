@@ -1,5 +1,6 @@
 // Brief -> scenes. The LLM writes the creative plan; everything after it (timing, validation) is plain code.
 import type { Camera, Layout, Project, Scene, Sfx, Transition } from '../remotion/types.ts';
+import { SOURCE_LIMIT } from '../remotion/types.ts';
 import { newId } from './store.ts';
 
 const LAYOUTS: Layout[] = ['headline', 'stat', 'icon', 'list', 'calendar', 'image', 'video'];
@@ -56,13 +57,20 @@ or they are widely known general knowledge; otherwise show the idea with an icon
 Each narration is a complete sentence that reads naturally aloud: no list numbers like "1.", no trailing "...".
 End with a short closing scene. Use "whoosh" or "pop" on scene changes that need energy, "none" elsewhere.`;
   const b = p.brief;
+  const source = b.source?.trim();
   const parts = [
+    source && `Source${b.sourceName ? ` (${b.sourceName})` : ''}: an article or note the user wants turned into a video.
+Build the video from this text only. Keep names, numbers, dates and quotes exactly as written and add no facts that are not in it.
+Lead with its most important or surprising point.${b.sourceName ? ` Put "${b.sourceName}" in "source" on scenes that state its facts.` : ''}
+<<<
+${source.slice(0, SOURCE_LIMIT)}
+>>>`,
     b.topic && `Topic: ${b.topic}`,
-    b.idea && `Idea: ${b.idea}`,
+    b.idea && `${source ? 'Angle (how to tell it)' : 'Idea'}: ${b.idea}`,
     b.script && `Script (use it as the narration, split into scenes, keep the wording):\n${b.script}`,
     b.referenceNotes && `Pacing reference: ${b.referenceNotes}`,
   ].filter(Boolean);
-  if (!parts.length) throw new Error('Write an idea, a topic or a script first.');
+  if (!parts.length) throw new Error('Paste an article or note, or write a topic, an idea or a script first.');
   return { system, user: parts.join('\n\n') };
 }
 
@@ -118,7 +126,7 @@ export function normalizeScenes(raw: unknown, format: string, brief?: string): {
       description,
       narration,
       layout,
-      check: unverified.length ? `Not in your brief: ${unverified.join(', ')}. Confirm or remove.` : undefined,
+      check: unverified.length ? `Not in your brief or article: ${unverified.join(', ')}. Confirm or remove.` : undefined,
       headline, label: str(r.label, 40), value, items,
       icon, visualPrompt, subject: str(r.subject, 300), source: str(r.source, 90),
       camera: pick(r.camera, CAMERAS, 'zoom-in'),

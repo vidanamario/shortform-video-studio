@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
@@ -6,12 +7,24 @@ import type { Project } from '../remotion/types.ts';
 import { toSrt } from '../remotion/timing.ts';
 import { ROOT, config, paths } from './config.ts';
 import { analyzeReference, ensureSfx } from './audio.ts';
+import { readArticle } from './article.ts';
+import { describeSettings, saveSetting } from './settings.ts';
 import { getJob, projectJobs, startJob } from './jobs.ts';
 import { generateAssets, generateMusic, generateStoryboard, renderProject } from './pipeline.ts';
 import { describeProviders, getProvider } from './providers/registry.ts';
 import { HttpError, createProject, listProjects, mediaDir, mergeScenes, mutate, projectDir, read, trashProject } from './store.ts';
 
 const app = express();
+// The studio holds API keys, so only this computer (or your own Codespace) may talk to it: this blocks other
+// websites from calling it through your browser, including by DNS rebinding.
+const localHost = (h: string) => ['localhost', '127.0.0.1', '[::1]'].includes(h) || h.endsWith('.app.github.dev');
+app.use((req, res, next) => {
+  const host = (req.headers.host ?? '').replace(/:\d+$/, '');
+  let origin = '';
+  try { origin = req.headers.origin ? new URL(req.headers.origin).hostname : ''; } catch { origin = 'invalid'; }
+  if (!localHost(host) || (req.headers.origin && !localHost(origin))) { res.status(403).json({ error: 'Requests from other sites are not allowed.' }); return; }
+  next();
+});
 app.use(express.json({ limit: '5mb' }));
 
 type Handler = (req: Request, res: Response) => unknown;
@@ -24,6 +37,9 @@ app.get('/api/voices', h(async (req, res) => {
   const tts = await getProvider('tts', String(req.query.provider ?? 'edge'));
   res.json(await tts.voices(req.query.lang ? String(req.query.lang) : undefined));
 }));
+
+app.get('/api/settings', (_req, res) => { res.json(describeSettings()); });
+app.put('/api/settings/:name', h((req, res) => res.json(saveSetting(String(req.params.name), req.body?.value))));
 
 app.get('/api/projects', h((_req, res) => res.json(listProjects())));
 app.post('/api/projects', h((req, res) => res.status(201).json(createProject(String(req.body.title ?? ''), req.body.settings ?? {}))));
@@ -78,6 +94,14 @@ app.post('/api/projects/:id/upload', express.raw({ type: () => true, limit: '1gb
     }
   });
   res.json(p);
+}));
+
+// Reads an article from a link into the brief; the user sees and can edit the text before the writer uses it.
+app.post('/api/projects/:id/source', h(async (req, res) => {
+  const id = pid(req); read(id);
+  const url = String(req.body.url ?? '');
+  const article = await readArticle(url);
+  res.json(await mutate(id, (proj) => { proj.brief = { ...proj.brief, source: article.text, sourceName: article.name, sourceUrl: url.trim() }; }));
 }));
 
 app.post('/api/projects/:id/storyboard', h((req, res) => {
@@ -151,7 +175,15 @@ async function main() {
     const vite = await createServer({ configFile: path.join(ROOT, 'vite.config.ts'), server: { middlewareMode: true }, appType: 'spa' });
     app.use(vite.middlewares);
   }
-  app.listen(config.port, '127.0.0.1', () => console.log(`Shortform Video Studio → http://localhost:${config.port}`));
+  app.listen(config.port, '127.0.0.1', () => {
+    const url = `http://localhost:${config.port}`;
+    console.log(`Shortform Video Studio → ${url}`);
+    // The start scripts pass --open so people who double-click them land in the app.
+    if (process.argv.includes('--open')) {
+      const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : [process.platform === 'darwin' ? 'open' : 'xdg-open', [url]];
+      spawn(cmd as string, args as string[], { stdio: 'ignore', detached: true }).on('error', () => undefined).unref();
+    }
+  });
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

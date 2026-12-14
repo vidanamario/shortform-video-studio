@@ -1,9 +1,11 @@
 // Plain-code parts of the pipeline: run with `npm test`. No network, no AI calls.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Scene } from '../remotion/types.ts';
+import type { Project, Scene } from '../remotion/types.ts';
 import { sceneStarts, toSrt, totalFrames } from '../remotion/timing.ts';
-import { normalizeScenes, scenesFromScript, unverifiedNumbers } from '../server/storyboard.ts';
+import { buildPrompt, normalizeScenes, scenesFromScript, unverifiedNumbers } from '../server/storyboard.ts';
+import { extractArticle } from '../server/article.ts';
+import { saveSetting } from '../server/settings.ts';
 import { mergeScenes } from '../server/store.ts';
 import { alignWords } from '../server/providers/tts.ts';
 
@@ -76,4 +78,35 @@ test('word timings from the voice service map onto the narration words', () => {
   const words = alignWords('¡Hola, mundo bonito!', [{ text: 'Hola', start: 0.1, end: 0.4 }, { text: 'mundo', start: 0.5, end: 0.9 }, { text: 'bonito', start: 1, end: 1.4 }]);
   assert.deepEqual(words.map((w) => w.text), ['¡Hola,', 'mundo', 'bonito!']);
   assert.equal(words[2].start, 1);
+});
+
+test('an article page is reduced to its headline and body text', () => {
+  const ld = '<html><head><meta property="og:site_name" content="Diario Norte"><meta content="Sube el agua" property="og:title">'
+    + '<script type="application/ld+json">{"@graph":[{"@type":"NewsArticle","articleBody":"La presi&oacute;n subi&oacute; 12% en Culiac&aacute;n. El servicio vuelve el lunes 14 de diciembre, seg&uacute;n la Junta de Agua Potable y Alcantarillado."}]}</script></head><body><nav><p>Inicio Deportes Opini&oacute;n y m&aacute;s secciones del men&uacute; principal</p></nav></body></html>';
+  const a = extractArticle(ld, 'https://www.norte.mx/nota/1');
+  assert.equal(a.name, 'Diario Norte');
+  assert.match(a.text, /^Sube el agua\n\nLa presión subió 12% en Culiacán/);
+  assert.doesNotMatch(a.text, /Deportes/);
+
+  const plain = '<title>Nota | Sitio</title><header><p>Suscríbete hoy a nuestro boletín semanal gratuito de noticias</p></header>'
+    + '<article><p>Primer párrafo de la nota con suficiente texto para contar.</p><p>Corto</p><p>Segundo p&aacute;rrafo con <a href="#">un enlace</a> y m&#225;s texto aquí.</p></article>';
+  const b = extractArticle(plain, 'https://www.sitio.com/a');
+  assert.equal(b.name, 'sitio.com');
+  assert.equal(b.text, 'Nota | Sitio\n\nPrimer párrafo de la nota con suficiente texto para contar.\n\nSegundo párrafo con un enlace y más texto aquí.');
+});
+
+test('the writer gets the article, and numbers taken from it are not flagged', () => {
+  const p = { settings: { format: 'explainer', targetDuration: 30, language: 'es-MX' }, brief: { source: 'La presión subió 12% el lunes 14.', sourceName: 'Diario Norte' } } as unknown as Project;
+  const { user } = buildPrompt(p);
+  assert.match(user, /Source \(Diario Norte\)/);
+  assert.match(user, /La presión subió 12% el lunes 14\./);
+  const { scenes } = normalizeScenes({ scenes: [{ narration: 'Subió 12% el lunes 14', layout: 'stat', value: '12%' }, { narration: 'Y 30% más el martes' }] }, 'explainer', user);
+  assert.equal(scenes[0].check, undefined);
+  assert.match(scenes[1].check!, /30/);
+});
+
+test('settings accept only known names and values that look like keys', () => {
+  assert.throws(() => saveSetting('PATH', 'x'), /Unknown setting/);
+  assert.throws(() => saveSetting('FAL_KEY', 'abc\nPATH=evil'), /characters a key never has/);
+  assert.throws(() => saveSetting('FAL_KEY', 'abc"def'), /characters a key never has/);
 });

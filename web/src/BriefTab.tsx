@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { Aspect, ProjectSettings } from '../../remotion/types.ts';
-import { IMAGE_STYLES, STYLES } from '../../remotion/types.ts';
+import { IMAGE_STYLES, SOURCE_LIMIT, STYLES } from '../../remotion/types.ts';
 import { api, type ProviderInfo, type Voice } from './api.ts';
 import type { StudioCtx } from './Studio.tsx';
 import { FORMATS, Field, LANGUAGES, Select, UploadButton } from './ui.tsx';
@@ -17,6 +17,7 @@ function ProviderStatus({ list, kind, id }: { list: ProviderInfo[]; kind: string
   return (
     <span className={`provider-status ${p.unavailable ? 'warn' : 'ok'}`}>
       <span className={`cost cost-${p.cost}`}>{costLabel[p.cost]}</span> {p.unavailable ?? p.note}
+      {p.unavailable?.includes('Settings') && <> <a href="#/settings">Open Settings</a></>}
     </span>
   );
 }
@@ -43,37 +44,59 @@ export function BriefTab({ ctx }: { ctx: StudioCtx }) {
     await ctx.run(() => api.storyboard(p.id, llm));
     ctx.go('storyboard');
   };
-  const hasInput = Boolean(p.brief.idea?.trim() || p.brief.topic?.trim() || p.brief.script?.trim());
+  const [link, setLink] = useState(p.brief.sourceUrl ?? '');
+  const [reading, setReading] = useState(false);
+  const readLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setReading(true);
+    try { await ctx.save(); ctx.replace(await api.readSource(p.id, link)); } catch (err) { ctx.error((err as Error).message); } finally { setReading(false); }
+  };
+  const b = p.brief;
+  const setB = (k: Partial<typeof b>) => edit({ brief: { ...b, ...k } });
+  const hasInput = Boolean(b.source?.trim() || b.idea?.trim() || b.topic?.trim() || b.script?.trim());
 
   return (
     <main className="tab brief">
       <section className="panel">
-        <h2>What is the video about?</h2>
-        <p className="lede">Give any of these. A script is used word for word; an idea or topic is written into a script for you.</p>
-        <div className="grid">
-          <Field label="Topic" wide><input value={p.brief.topic ?? ''} onChange={(e) => edit({ brief: { ...p.brief, topic: e.target.value } })} placeholder="e.g. Why the sky is blue" /></Field>
-          <Field label="Idea or angle" wide><textarea rows={3} value={p.brief.idea ?? ''} onChange={(e) => edit({ brief: { ...p.brief, idea: e.target.value } })} placeholder="Who is it for, what should they feel or learn, facts and sources to include" /></Field>
-          <Field label="Script" wide hint="Optional. Paste finished narration to keep your exact words."><textarea rows={6} value={p.brief.script ?? ''} onChange={(e) => edit({ brief: { ...p.brief, script: e.target.value } })} /></Field>
-        </div>
-        <div className="refs">
-          <div>
-            <h3>References</h3>
-            <p className="muted">A reference video is measured for length and pacing (shot count); a few frames are saved as reference images.</p>
-            <div className="row">
-              <UploadButton accept="video/mp4,video/quicktime,video/webm" onFile={(f) => upload(f, 'reference-video')}>Add reference video</UploadButton>
-              <UploadButton accept="image/png,image/jpeg,image/webp" onFile={(f) => upload(f, 'reference-image')}>Add reference image</UploadButton>
-            </div>
-            {p.brief.referenceNotes && <p className="note">{p.brief.referenceNotes}</p>}
-          </div>
-          {!!p.brief.referenceImages?.length && (
-            <div className="thumbs">{p.brief.referenceImages.map((f) => <img key={f} src={`/media/${p.id}/${f}`} alt="Reference" />)}</div>
-          )}
+        <h2>Article or note</h2>
+        <p className="lede">Paste a news article, a note or any text. The AI writes the video from it, sticks to what it says, and flags any number it cannot find in your text.</p>
+        <form className="read-link" onSubmit={readLink}>
+          <input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste a link to an article: https://..." aria-label="Article link" />
+          <button className="btn" disabled={!link.trim() || reading}>{reading ? 'Reading…' : 'Read article'}</button>
+        </form>
+        <Field label="Text the video is made from" hint={(b.source?.length ?? 0) > SOURCE_LIMIT ? `Long text: only the first ${SOURCE_LIMIT.toLocaleString()} characters are used.` : 'Reading a link fills this in. You can edit it before writing.'} wide>
+          <textarea rows={9} value={b.source ?? ''} onChange={(e) => setB({ source: e.target.value })} placeholder="...or paste the text of an article or your notes here." />
+        </Field>
+        <div className="props">
+          <Field label="Credit on screen" hint="Shown at the bottom of scenes that use its facts, e.g. the newspaper's name."><input value={b.sourceName ?? ''} onChange={(e) => setB({ sourceName: e.target.value })} placeholder="Empty" /></Field>
         </div>
       </section>
 
       <section className="panel">
-        <h2>Format and look</h2>
-        <div className="grid">
+        <h2>Or describe it yourself</h2>
+        <p className="lede">Use these on their own, or with an article to say how to tell it. A script is used word for word.</p>
+        <div className="props">
+          <Field label="Topic"><input value={b.topic ?? ''} onChange={(e) => setB({ topic: e.target.value })} placeholder="e.g. Why the sky is blue" /></Field>
+          <Field label="Idea or angle"><textarea rows={2} value={b.idea ?? ''} onChange={(e) => setB({ idea: e.target.value })} placeholder="Who it is for, what they should feel or learn" /></Field>
+          <Field label="Script" hint="Optional. Finished narration, used exactly as written."><textarea rows={4} value={b.script ?? ''} onChange={(e) => setB({ script: e.target.value })} placeholder="Empty" /></Field>
+        </div>
+        <details>
+          <summary>Reference video or images</summary>
+          <div className="refs">
+            <p className="muted">A reference video is measured for length and pacing; a few frames are saved as reference images.</p>
+            <div className="row">
+              <UploadButton accept="video/mp4,video/quicktime,video/webm" onFile={(f) => upload(f, 'reference-video')}>Add reference video</UploadButton>
+              <UploadButton accept="image/png,image/jpeg,image/webp" onFile={(f) => upload(f, 'reference-image')}>Add reference image</UploadButton>
+            </div>
+            {b.referenceNotes && <p className="note">{b.referenceNotes}</p>}
+            {!!b.referenceImages?.length && <div className="thumbs">{b.referenceImages.map((f) => <img key={f} src={`/media/${p.id}/${f}`} alt="Reference" />)}</div>}
+          </div>
+        </details>
+      </section>
+
+      <section className="panel">
+        <h2>Look</h2>
+        <div className="props">
           <Field label="Format"><Select value={s.format} onChange={(v) => setS({ format: v as ProjectSettings['format'] })} options={FORMATS.map(([id, name]) => [id, name])} /></Field>
           <Field label="Aspect ratio"><Select<Aspect> value={s.aspect} onChange={(v) => setS({ aspect: v })} options={[['9:16', '9:16 vertical'], ['1:1', '1:1 square'], ['16:9', '16:9 landscape']]} /></Field>
           <Field label="Target length"><Select value={String(s.targetDuration)} onChange={(v) => setS({ targetDuration: Number(v) })} options={[['15', '15 seconds'], ['30', '30 seconds'], ['45', '45 seconds'], ['60', '60 seconds'], ['90', '90 seconds']]} /></Field>
@@ -85,23 +108,24 @@ export function BriefTab({ ctx }: { ctx: StudioCtx }) {
 
       <section className="panel">
         <h2>Voice and AI services</h2>
-        <p className="lede">Free services are selected by default. Paid services work once their key is in <code>.env</code>; nothing paid runs unless you pick it.</p>
-        <div className="grid providers">
+        <p className="lede">Free services are selected already. Paid ones work once their key is in <code>.env</code>; nothing paid runs unless you pick it.</p>
+        <div className="props">
           <Field label="Voice service"><Select value={s.providers.tts} onChange={(v) => setP({ tts: v })} options={providerOptions(providers, 'tts')} /><ProviderStatus list={providers} kind="tts" id={s.providers.tts} /></Field>
           <Field label="Voice"><Select value={s.voice} onChange={(v) => setS({ voice: v })} options={voices.length ? voices.map((v) => [v.id, `${v.name}${v.gender ? `, ${v.gender.toLowerCase()}` : ''}`]) : [[s.voice, s.voice]]} /></Field>
           <Field label="Image service"><Select value={s.providers.image} onChange={(v) => setP({ image: v })} options={providerOptions(providers, 'image')} /><ProviderStatus list={providers} kind="image" id={s.providers.image} /></Field>
           <Field label="Video clip service"><Select value={s.providers.video} onChange={(v) => setP({ video: v })} options={providerOptions(providers, 'video')} /><ProviderStatus list={providers} kind="video" id={s.providers.video} /></Field>
+          <Field label="Storyboard writer">
+            <Select value={llm} onChange={(v) => { setLlm(v); if (v !== 'none') setP({ llm: v }); }} options={[...providerOptions(providers, 'llm'), ['none', 'No AI: split my script into scenes']]} />
+            {llm !== 'none' ? <ProviderStatus list={providers} kind="llm" id={llm} /> : <span className="provider-status ok"><span className="cost cost-free">free</span> Plain code, uses the script field.</span>}
+          </Field>
         </div>
       </section>
 
       <section className="panel cta">
-        <Field label="Write the storyboard with">
-          <Select value={llm} onChange={(v) => { setLlm(v); if (v !== 'none') setP({ llm: v }); }} options={[...providerOptions(providers, 'llm'), ['none', 'No AI: split my script into scenes']]} />
-          {llm !== 'none' ? <ProviderStatus list={providers} kind="llm" id={llm} /> : <span className="provider-status ok"><span className="cost cost-free">free</span> Plain code, uses the script field.</span>}
-        </Field>
         <button className="btn primary big" onClick={writeStoryboard} disabled={!hasInput || ctx.busy('storyboard')}>
           {ctx.busy('storyboard') ? 'Writing storyboard…' : p.scenes.length ? 'Rewrite storyboard' : 'Write storyboard'}
         </button>
+        <span className="muted small">{hasInput ? 'Takes 10 to 60 seconds. You can edit every scene afterwards.' : 'Paste an article or note, or fill in a topic, idea or script first.'}</span>
       </section>
     </main>
   );

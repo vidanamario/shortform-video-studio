@@ -1,8 +1,9 @@
 // End-to-end check against a running server (npm run dev): brief -> storyboard -> assets -> music -> MP4.
 // Uses only free providers by default. Usage: node scripts/smoke.ts [format] [llm]
-import { execFileSync } from 'node:child_process';
+// Set ARTICLE_URL to build the video from a web article instead of a topic.
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { ROOT } from '../server/config.ts';
+import { ROOT, config } from '../server/config.ts';
 
 const BASE = process.env.STUDIO_URL ?? 'http://localhost:4321';
 const format = process.argv[2] ?? 'explainer';
@@ -30,7 +31,8 @@ const p = await api('POST', '/api/projects', {
   title: `Smoke test ${format}`,
   settings: { format, targetDuration: 20, language: 'es-MX', voice: 'es-MX-JorgeNeural', style: 'pulse', imageStyle: 'storybook', brand: 'Studio', badge: 'DEMO' },
 });
-await api('PATCH', `/api/projects/${p.id}`, { brief: { topic: 'Por qué el cielo es azul: la dispersión de Rayleigh explicada en corto' } });
+if (process.env.ARTICLE_URL) await api('POST', `/api/projects/${p.id}/source`, { url: process.env.ARTICLE_URL });
+else await api('PATCH', `/api/projects/${p.id}`, { brief: { topic: 'Por qué el cielo es azul: la dispersión de Rayleigh explicada en corto' } });
 await waitJob(await api('POST', `/api/projects/${p.id}/storyboard`, { provider: llm }));
 const withScenes = await api('GET', `/api/projects/${p.id}`);
 console.log(`  ${withScenes.scenes.length} scenes:`, withScenes.scenes.map((s: { layout: string }) => s.layout).join(', '));
@@ -41,6 +43,6 @@ const failed = ready.scenes.filter((s: { status?: { error?: string } }) => s.sta
 for (const s of failed) console.log('  scene warning:', s.status.error);
 const job = await waitJob(await api('POST', `/api/projects/${p.id}/render`, { quality: '720p' }));
 const file = path.join(ROOT, 'data', 'projects', p.id, 'media', job.result.file);
-const probe = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,codec_name,width,height', '-of', 'compact', file]).toString();
-console.log(probe.trim());
+const probe = spawnSync(config.ffmpeg, ['-hide_banner', '-i', file]).stderr.toString();
+console.log(probe.split('\n').filter((l) => /Duration|Stream/.test(l)).join('\n').trim());
 console.log(`OK in ${Math.round((Date.now() - t0) / 1000)} s → ${file}`);

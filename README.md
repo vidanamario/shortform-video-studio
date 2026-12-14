@@ -1,11 +1,51 @@
 # Shortform Video Studio
 
-A local studio that turns an idea, a topic or a finished script into a short vertical video (Reels, TikTok, Shorts):
-storyboard, voice-over, illustrations, karaoke captions, music, timeline editing and a 1080p MP4 export.
+Turn a news article, a note or an idea into a short vertical video for Reels, TikTok and Shorts: script,
+voice-over, illustrations, word-by-word captions, music and a 1080p MP4. It runs on your own computer, and
+every tool it needs by default is free and comes with it. No account or API key is needed.
 
-It runs on your computer. With no API keys it uses only free services and local tools, so a finished
-30-second video costs nothing. Paid services (Claude, ElevenLabs, fal.ai image and video models) plug in
-through `.env` when you want higher quality; nothing paid runs unless you pick it.
+![The studio: a storyboard written from a news article](docs/screenshot.jpg)
+
+## How to use it
+
+**Install once**
+
+1. Download this project: the green **Code** button above, then **Download ZIP**. Unzip it somewhere short,
+   such as your Documents folder.
+2. Install **Node.js** (free) from [nodejs.org](https://nodejs.org/en/download). Pick the LTS version.
+3. Double-click **`start.bat`** (Windows) or **`start.command`** (Mac). The first time, it downloads the free
+   tools, which takes a few minutes. Then the studio opens in your browser at http://localhost:4321.
+   Keep that window open while you work; close it to stop the studio.
+
+On a Mac, if it says the file cannot be opened, right-click `start.command` and choose **Open**.
+On Linux, run `./start.command` in a terminal.
+
+**Make a video**
+
+1. Click **New video**, pick a format and a voice, then **Create video**.
+2. Paste a link to a news article and click **Read article**, or paste the text of an article or your notes.
+   Then click **Write storyboard**.
+3. Check the scenes, click **Generate voices and visuals**, watch the preview in **Edit**, and click
+   **Export MP4** in **Export**.
+
+The AI writes the video only from the text you gave it, credits the source on screen, and flags any number
+it cannot find in your text so you can check it before publishing.
+
+**API keys (optional).** Open **Settings and API keys** in the sidebar and paste a key to use a paid service:
+Claude or any OpenAI-compatible model to write scripts, ElevenLabs for voices and music, fal.ai for AI images and
+video clips. Keys are saved in the `.env` file in this folder on your computer, are never uploaded, and are sent
+only to the service they belong to.
+
+**Without installing (not tested yet).** GitHub Codespaces can run the studio on a cloud computer from GitHub,
+inside your browser, within GitHub's monthly free allowance:
+[open it in Codespaces](https://codespaces.new/vidanamario/shortform-video-studio). The setup in `.devcontainer/`
+installs the same free tools and opens the studio in a new tab. It has not been run yet, so treat it as a preview.
+
+**What comes with it, all free:** a script writer (Pollinations), 300+ natural voices in many languages
+(Microsoft Edge voices), illustrations (Microsoft Fluent Emoji), AI pictures (Pollinations), FFmpeg for sound
+and music, and the video renderer (Remotion with a headless Chrome). Optional: install
+[Ollama](https://ollama.com) to write scripts privately on your own computer. Paid services (Claude, ElevenLabs,
+fal.ai) plug in through a `.env` file when you want higher quality; nothing paid runs unless you pick it.
 
 The default look, **Animated explainer**, follows the production technique of the reference video this project
 started from: code-rendered flat motion graphics, an AI voice, word-by-word captions, topic chips and a source
@@ -16,7 +56,7 @@ footer. See [docs/RESEARCH.md](docs/RESEARCH.md) for the analysis and the other 
 
 | Step | What you do | What runs | Cost |
 | --- | --- | --- | --- |
-| 1. Brief | Topic, idea or script; optional reference video or images | Reference video: FFmpeg measures length, shot count, saves 3 frames | free, local |
+| 1. Brief | An article link, pasted text or notes; or a topic, idea or script; optional reference video or images | Article reader (plain code) keeps the headline and body; FFmpeg measures a reference video | free, local |
 | 2. Storyboard | AI writes scenes (narration, layout, chip, icon, camera, sound, transition); edit every field | Pollinations (free), Ollama (local), Claude or any OpenAI-compatible API; or "No AI" script splitter | free or paid |
 | 3. Assets | Voices and visuals for all scenes, or one scene at a time | Edge voices with word timings; Fluent Emoji illustrations; AI images (Pollinations, fal.ai); AI clips (fal.ai) | free or paid |
 | 4. Edit | Live preview, drag to reorder, drag to resize, re-voice, replace image or clip, captions, brand, music | Remotion Player in the browser; ambient music made by FFmpeg; uploads | free |
@@ -33,8 +73,8 @@ development, because that would have spent money. They show a clear error if a c
 ## Requirements
 
 - Node.js 22.18 or newer (runs the TypeScript server directly, no build step)
-- FFmpeg and ffprobe on your PATH, or set `FFMPEG_PATH` and `FFPROBE_PATH`
-- About 1 GB of disk for dependencies; Remotion downloads a headless Chrome on the first export
+- About 1.2 GB of disk. `npm install` also fetches FFmpeg (`ffmpeg-static`); `npx remotion browser ensure`
+  (run by the start scripts) fetches the headless Chrome used for rendering. Set `FFMPEG_PATH` to use your own FFmpeg.
 - Optional: [Ollama](https://ollama.com) with a model (`ollama pull llama3.1:8b`) for a private, local storyboard writer
 
 ## Install and run
@@ -44,7 +84,7 @@ git clone https://github.com/vidanamario/shortform-video-studio.git
 cd shortform-video-studio
 npm install
 cp .env.example .env    # optional: only needed for paid services or custom paths
-npm run dev             # http://localhost:4321
+npm run dev             # http://localhost:4321, reloads as you edit the code
 ```
 
 `npm start` serves a production build after `npm run build`. Other scripts: `npm test` (unit tests, no network),
@@ -56,7 +96,7 @@ running server, free providers only).
 
 Remotion starts a headless Chrome and an FFmpeg helper from inside `node_modules`. If the project folder is
 deep, their paths pass Windows' 260-character limit and the export fails with `spawn ... ENOENT`.
-Clone to a short folder such as `C:\code\shortform-video-studio`, or copy the two helpers somewhere short and
+Unzip or clone to a short folder such as `C:\code\shortform-video-studio` or your Documents folder, or copy the two helpers somewhere short and
 point `.env` at them:
 
 ```
@@ -71,10 +111,12 @@ the binaries are in `node_modules/@remotion/compositor-win32-x64-msvc/`.
 
 1. **New video**: pick a format (Animated explainer is free end to end), aspect ratio, length, look, language
    and voice.
-2. **Brief**: write a topic, an idea or a full script. A script is kept word for word. Choose who writes the
-   storyboard; "No AI" splits your script into scenes with plain code.
-3. **Storyboard**: check every scene. Numbers the AI wrote that are not in your brief are flagged
-   ("Not in your brief: 25"), because small models invent statistics. Then generate voices and visuals.
+2. **Brief**: paste an article link and click **Read article**, or paste an article, notes, a topic, an idea or
+   a full script. The link reader keeps the page's headline and body text and fills in the credit; some sites
+   block automatic reading, and then you paste the text instead. A script is kept word for word. Choose who
+   writes the storyboard; "No AI" splits your script into scenes with plain code.
+3. **Storyboard**: check every scene. Numbers the AI wrote that are not in your article or brief are flagged
+   ("Not in your brief or article: 25"), because small models invent statistics. Then generate voices and visuals.
 4. **Edit**: play the preview, click a scene in the timeline to edit it, drag scenes to reorder them, drag a
    scene's right edge to change its length. Video settings holds captions, colors, brand, date badge,
    watermark and music.
@@ -126,6 +168,7 @@ remotion/          video composition, layouts, timing (shared by browser and ser
 server/            API, job queue, pipeline, render worker, FFmpeg helpers
 server/providers/  LLM, voice, image, video and music adapters
 web/               React studio UI
+start.bat, start.command   one-click install and start
 scripts/smoke.ts   end-to-end test against a running server
 tests/             unit tests for the plain-code parts
 docs/              research, costs, architecture

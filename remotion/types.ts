@@ -62,10 +62,16 @@ export interface Brief {
   idea?: string;
   topic?: string;
   script?: string;
+  source?: string;      // an article or note the video is written from
+  sourceName?: string;  // credit shown on screen, e.g. the newspaper
+  sourceUrl?: string;
   referenceImages?: string[];
   referenceVideo?: string;
   referenceNotes?: string;  // derived from the reference video (shot count, pacing)
 }
+
+// How much of an article the writer reads. Longer texts are cut so small local models keep the whole prompt in memory.
+export const SOURCE_LIMIT = 10000;
 
 export interface Project {
   id: string;

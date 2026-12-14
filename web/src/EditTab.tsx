@@ -6,7 +6,7 @@ import { sceneStarts, totalFrames } from '../../remotion/timing.ts';
 import { Video } from '../../remotion/Video.tsx';
 import { api } from './api.ts';
 import type { StudioCtx } from './Studio.tsx';
-import { CheckNote, SceneFields, newScene, sceneColor } from './StoryboardTab.tsx';
+import { CheckNote, SceneFields, newScene } from './StoryboardTab.tsx';
 import { Dot, Field, Select, UploadButton, fmtSec } from './ui.tsx';
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -46,7 +46,7 @@ export function EditTab({ ctx }: { ctx: StudioCtx }) {
             controls
             clickToPlay
             spaceKeyToPlayOrPause
-            style={{ width: '100%', borderRadius: 14, overflow: 'hidden' }}
+            style={{ width: '100%', borderRadius: 6, overflow: 'hidden' }}
           />
           <p className="muted small">{fmtSec(frames / FPS)} at {width}×{height}. The export renders exactly this preview.</p>
           {noVoice > 0 && (
@@ -128,12 +128,12 @@ function ProjectInspector({ ctx }: { ctx: StudioCtx }) {
   };
   return (
     <div className="inspector-body">
-      <div className="grid">
+      <div className="props">
         <Field label="Captions"><Select<CaptionStyle> value={s.captions} onChange={(v) => setS({ captions: v })} options={[['karaoke', 'Karaoke, top'], ['bold', 'Bold words, lower third'], ['none', 'Off']]} /></Field>
         <Field label="Color style"><Select value={s.style} onChange={(v) => setS({ style: v })} options={Object.entries(STYLES).map(([k, v]) => [k, v.name])} /></Field>
         <Field label="Brand, top left"><input value={s.brand ?? ''} onChange={(e) => setS({ brand: e.target.value })} placeholder="Your channel" /></Field>
         <Field label="Badge, top right"><input value={s.badge ?? ''} onChange={(e) => setS({ badge: e.target.value })} placeholder="MON 14 DEC" /></Field>
-        <Field label="Watermark" hint="Small text in the bottom corner. Leave empty for none." wide><input value={s.watermark ?? ''} onChange={(e) => setS({ watermark: e.target.value })} /></Field>
+        <Field label="Watermark" hint="Small text in the bottom corner. Leave empty for none."><input value={s.watermark ?? ''} onChange={(e) => setS({ watermark: e.target.value })} /></Field>
       </div>
       <h3>Music</h3>
       {s.music.file ? (
@@ -196,7 +196,7 @@ function Timeline({ ctx, player, selected, onPick }: { ctx: StudioCtx; player: R
           <div
             key={s.id}
             className={`clip${selected === s.id ? ' on' : ''}${drag === s.id ? ' dragging' : ''}`}
-            style={pxPerSec ? { width: s.duration * pxPerSec, flex: 'none', background: sceneColor(ctx, s, i) } : { flexGrow: s.duration, flexBasis: 0, background: sceneColor(ctx, s, i) }}
+            style={pxPerSec ? { width: s.duration * pxPerSec, flex: 'none' } : { flexGrow: s.duration, flexBasis: 0 }}
             draggable
             onDragStart={() => setDrag(s.id)}
             onDragEnd={() => setDrag(null)}
