@@ -8,6 +8,8 @@ import { HttpError } from './store.ts';
 export interface Setting { name: string; label: string; group: string; secret: boolean; placeholder?: string; link?: string }
 
 export const SETTINGS: Setting[] = [
+  { name: 'GEMINI_API_KEY', label: 'Gemini API key', group: 'Free accounts (optional)', secret: true, link: 'https://aistudio.google.com/apikey' },
+  { name: 'POLLINATIONS_API_KEY', label: 'Pollinations key', group: 'Free accounts (optional)', secret: true, link: 'https://enter.pollinations.ai/keys' },
   { name: 'ANTHROPIC_API_KEY', label: 'Claude API key', group: 'Script writer', secret: true, link: 'https://console.anthropic.com/settings/keys' },
   { name: 'OPENAI_API_KEY', label: 'OpenAI-compatible API key', group: 'Script writer', secret: true, link: 'https://platform.openai.com/api-keys' },
   { name: 'OPENAI_BASE_URL', label: 'OpenAI-compatible address', group: 'Script writer', secret: false, placeholder: 'https://api.openai.com/v1' },

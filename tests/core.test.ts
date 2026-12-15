@@ -110,3 +110,41 @@ test('settings accept only known names and values that look like keys', () => {
   assert.throws(() => saveSetting('FAL_KEY', 'abc\nPATH=evil'), /characters a key never has/);
   assert.throws(() => saveSetting('FAL_KEY', 'abc"def'), /characters a key never has/);
 });
+
+test('the free writer falls through: Pollinations key, Gemini key, keyless Pollinations, then Ollama when installed', async (t) => {
+  const { pollinationsLLM } = await import('../server/providers/llm.ts');
+  const ok = (content: string) => new Response(JSON.stringify({ choices: [{ message: { content } }], models: [] }));
+  const refuse = () => new Response(JSON.stringify({ error: { message: 'Invalid model or alias' } }), { status: 400 });
+  let seen: string[] = [];
+  let answer: Record<string, () => Response> = {};
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const where = new URL(url).host + new URL(url).pathname;
+    seen.push(where);
+    return (Object.entries(answer).find(([k]) => where.startsWith(k))?.[1] ?? (() => new Response('', { status: 500 })))();
+  });
+
+  // With a key the account endpoint is tried first, and the keyless one picks up when it refuses.
+  process.env.POLLINATIONS_API_KEY = 'sk_test';
+  answer = { 'gen.pollinations.ai': refuse, 'text.pollinations.ai': () => ok('classic') };
+  assert.equal(await pollinationsLLM.complete('system', 'user'), 'classic');
+  assert.deepEqual(seen.filter((s) => s.includes('pollinations')), ['gen.pollinations.ai/v1/chat/completions', 'text.pollinations.ai/openai']);
+  delete process.env.POLLINATIONS_API_KEY;
+
+  // Without a key only the keyless endpoint is used; when it refuses, an installed Ollama writes instead.
+  seen = [];
+  answer = { 'text.pollinations.ai': refuse, 'localhost:11434/api/tags': () => ok(''), 'localhost:11434/v1': () => ok('ollama') };
+  assert.equal(await pollinationsLLM.complete('system', 'user'), 'ollama');
+  assert.ok(!seen.some((s) => s.startsWith('gen.')));
+
+  // A free Gemini key is tried before the keyless endpoint.
+  process.env.GEMINI_API_KEY = 'test';
+  seen = [];
+  answer = { 'generativelanguage.googleapis.com': () => ok('gemini'), 'text.pollinations.ai': refuse };
+  assert.equal(await pollinationsLLM.complete('system', 'user'), 'gemini');
+  assert.ok(!seen.some((s) => s.startsWith('text.')));
+  delete process.env.GEMINI_API_KEY;
+
+  // Without Ollama, the user sees Pollinations' own error.
+  answer = { 'text.pollinations.ai': refuse };
+  await assert.rejects(pollinationsLLM.complete('system', 'user'), /Invalid model or alias/);
+});

@@ -10,3 +10,5 @@ data/
 *.raw.mp4
 .DS_Store
 Thumbs.db
+stage/
+dist-installer/

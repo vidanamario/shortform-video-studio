@@ -9,6 +9,7 @@ import { ROOT, config, paths } from './config.ts';
 import { analyzeReference, ensureSfx } from './audio.ts';
 import { readArticle } from './article.ts';
 import { describeSettings, saveSetting } from './settings.ts';
+import { checkSetup, pullOllamaModel } from './setup.ts';
 import { getJob, projectJobs, startJob } from './jobs.ts';
 import { generateAssets, generateMusic, generateStoryboard, renderProject } from './pipeline.ts';
 import { describeProviders, getProvider } from './providers/registry.ts';
@@ -38,6 +39,8 @@ app.get('/api/voices', h(async (req, res) => {
   res.json(await tts.voices(req.query.lang ? String(req.query.lang) : undefined));
 }));
 
+app.get('/api/setup', h(async (_req, res) => res.json(await checkSetup())));
+app.post('/api/setup/ollama-model', h((_req, res) => res.json(startJob('setup', 'ollama', 'Download Ollama model', pullOllamaModel))));
 app.get('/api/settings', (_req, res) => { res.json(describeSettings()); });
 app.put('/api/settings/:name', h((req, res) => res.json(saveSetting(String(req.params.name), req.body?.value))));
 
@@ -175,9 +178,14 @@ async function main() {
     const vite = await createServer({ configFile: path.join(ROOT, 'vite.config.ts'), server: { middlewareMode: true }, appType: 'spa' });
     app.use(vite.middlewares);
   }
-  app.listen(config.port, '127.0.0.1', () => {
+  app.listen(config.port, '127.0.0.1', async (err?: NodeJS.ErrnoException) => {
     const url = `http://localhost:${config.port}`;
-    console.log(`Shortform Video Studio → ${url}`);
+    if (err) {
+      // A second double-click finds the studio already running: open that one instead of failing.
+      const running = err.code === 'EADDRINUSE' && await fetch(`${url}/api/health`).then((r) => r.ok, () => false);
+      if (!running) { console.error(err.code === 'EADDRINUSE' ? `Port ${config.port} is used by another program. Put PORT=4322 in the .env file and start again.` : err); process.exit(1); }
+      console.log(`Shortform Video Studio is already running → ${url}`);
+    } else console.log(`Shortform Video Studio → ${url}`);
     // The start scripts pass --open so people who double-click them land in the app.
     if (process.argv.includes('--open')) {
       const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : [process.platform === 'darwin' ? 'open' : 'xdg-open', [url]];

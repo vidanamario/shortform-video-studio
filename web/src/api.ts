@@ -4,6 +4,8 @@ export interface Job { id: string; kind: string; label: string; status: 'running
 export interface ProviderInfo { kind: string; id: string; name: string; cost: 'free' | 'paid' | 'local'; verified: boolean; note?: string; unavailable: string | null }
 export interface SettingInfo { name: string; label: string; group: string; secret: boolean; placeholder?: string; link?: string; set: boolean; value: string }
 export interface Voice { id: string; name: string; lang: string; gender?: string }
+// Each check is null when it works, otherwise the error message; false when that optional tool is not set up.
+export interface SetupInfo { writer: string | null; gemini: string | null | false; voices: string | null; images: string | null; ollama: { running: boolean; model: string; hasModel: boolean } }
 
 async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -20,6 +22,9 @@ export const api = {
   remove: (id: string) => req<void>('DELETE', `/api/projects/${id}`),
   patch: (id: string, body: { title?: string; settings?: Partial<ProjectSettings>; brief?: Project['brief']; scenes?: Scene[] }) => req<Project>('PATCH', `/api/projects/${id}`, body),
   providers: () => req<ProviderInfo[]>('GET', '/api/providers'),
+  setup: () => req<SetupInfo>('GET', '/api/setup'),
+  pullOllamaModel: () => req<Job>('POST', '/api/setup/ollama-model'),
+  job: (id: string) => req<Job>('GET', `/api/jobs/${id}`),
   settings: () => req<SettingInfo[]>('GET', '/api/settings'),
   saveSetting: (name: string, value: string) => req<SettingInfo[]>('PUT', `/api/settings/${name}`, { value }),
   voices: (provider: string, lang: string) => req<Voice[]>('GET', `/api/voices?provider=${provider}&lang=${encodeURIComponent(lang)}`),

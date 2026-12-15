@@ -1,0 +1,54 @@
+# Builds ShortformStudio-Setup.exe. A tag like v0.2.0 publishes it on the Releases page, where the README's
+# download link points; "Run workflow" builds it as a downloadable artifact for testing.
+name: Windows installer
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm prune --omit=dev
+      - run: npx remotion browser ensure
+      - name: Stage the app with its own Node.js
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force stage/node, stage/web | Out-Null
+          Copy-Item (Get-Command node).Source stage/node/
+          Copy-Item -Recurse node_modules, server, remotion stage/
+          Copy-Item -Recurse web/dist stage/web/dist
+          Copy-Item package.json, tsconfig.json, LICENSE, .env.example, 'installer/Shortform Studio.cmd' stage/
+          $root = (Resolve-Path stage).Path.Length
+          $long = Get-ChildItem -Recurse -File stage | ForEach-Object { $_.FullName.Length - $root } | Measure-Object -Maximum
+          "Longest path inside the app: $($long.Maximum) characters"
+      - name: Build the installer
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.0.0-test' }}
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer/shortform-studio.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShortformStudio-Setup
+          path: dist-installer/ShortformStudio-Setup.exe
+      - name: Publish on the Releases page
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create ${{ github.ref_name }} dist-installer/ShortformStudio-Setup.exe --title "Shortform Studio ${{ github.ref_name }}" --notes "Windows: download ShortformStudio-Setup.exe and double-click it. Nothing else to install."

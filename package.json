@@ -1,6 +1,6 @@
 {
   "name": "shortform-video-studio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Local AI short-form video studio: idea or script to finished vertical video, with swappable AI providers.",
   "type": "module",

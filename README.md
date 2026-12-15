@@ -8,7 +8,17 @@ every tool it needs by default is free and comes with it. No account or API key 
 
 ## How to use it
 
-**Install once**
+**Windows: install in one click**
+
+1. Download **[ShortformStudio-Setup.exe](https://github.com/vidanamario/shortform-video-studio/releases/latest/download/ShortformStudio-Setup.exe)**
+   and double-click it. It brings everything the studio needs; no admin rights, no other installs.
+   Windows may warn that the app is unrecognized, because it is not code-signed: click **More info**, then
+   **Run anyway**.
+2. The studio opens in your browser at http://localhost:4321, on the **Setup** page, which checks every free
+   tool and offers the optional ones. Later, open it from the Start menu or desktop: **Shortform Studio**.
+   Keep its black window open while you work; close it to stop the studio.
+
+**Mac, Linux, or Windows without the installer**
 
 1. Download this project: the green **Code** button above, then **Download ZIP**. Unzip it somewhere short,
    such as your Documents folder.
@@ -19,6 +29,16 @@ every tool it needs by default is free and comes with it. No account or API key 
 
 On a Mac, if it says the file cannot be opened, right-click `start.command` and choose **Open**.
 On Linux, run `./start.command` in a terminal.
+
+**Free tools and their limits.** Without any account, the script writer (Pollinations) allows one script every
+45 seconds, is often busy, and in December 2026 refused most full-length requests. Three free ways around that, all on
+the **Setup** page; the studio uses whichever works:
+- a **Gemini key** from your Google account ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)), on
+  Google's free tier;
+- a **Pollinations account** (free to sign up at [enter.pollinations.ai](https://enter.pollinations.ai/keys)):
+  paste its key in Setup to lift the limit and remove the small mark on AI pictures;
+- **Ollama**, which writes scripts on your own computer, private and unlimited: Setup links the installer and
+  downloads its writing model (about 5 GB) with one click. When Pollinations fails, the studio uses Ollama by itself.
 
 **Make a video**
 
@@ -31,7 +51,7 @@ On Linux, run `./start.command` in a terminal.
 The AI writes the video only from the text you gave it, credits the source on screen, and flags any number
 it cannot find in your text so you can check it before publishing.
 
-**API keys (optional).** Open **Settings and API keys** in the sidebar and paste a key to use a paid service:
+**API keys (optional).** Open **Setup and API keys** in the sidebar and paste a key to use a paid service:
 Claude or any OpenAI-compatible model to write scripts, ElevenLabs for voices and music, fal.ai for AI images and
 video clips. Keys are saved in the `.env` file in this folder on your computer, are never uploaded, and are sent
 only to the service they belong to.
@@ -107,6 +127,15 @@ REMOTION_BINARIES_DIR=C:\tools\rbin
 `chrome-headless-shell` is downloaded to `node_modules/.remotion/chrome-headless-shell/` on the first export;
 the binaries are in `node_modules/@remotion/compositor-win32-x64-msvc/`.
 
+### Publishing the Windows installer
+
+Push a version tag (`git tag v0.2.0 && git push origin v0.2.0`). The
+[Windows installer workflow](.github/workflows/windows-installer.yml) builds the app, adds its own Node.js, FFmpeg
+and Chrome Headless Shell, packs it with Inno Setup ([installer/shortform-studio.iss](installer/shortform-studio.iss))
+and publishes `ShortformStudio-Setup.exe` on the Releases page, where the download link above points. **Run workflow**
+on the Actions tab builds a test copy without publishing it. The installer puts the studio in
+`%LOCALAPPDATA%\Programs\Shortform Studio` (short paths, no admin rights); updating keeps videos and keys.
+
 ## Using it
 
 1. **New video**: pick a format (Animated explainer is free end to end), aspect ratio, length, look, language
@@ -129,14 +158,15 @@ and export. To remove a project, delete its folder.
 
 | Kind | Provider | Cost | Status | Setup |
 | --- | --- | --- | --- | --- |
-| Storyboard | Pollinations | free | verified; anonymous tier is rate-limited (1 reply per ~45 s per IP) and was often at capacity during testing | none |
+| Storyboard | Pollinations | free | verified; without a key, 1 reply per ~45 s per network, and its model aliases sometimes break (`400 Invalid model or alias`). Falls back to Ollama when installed | none, or `POLLINATIONS_API_KEY` (free sign-up) |
+| Storyboard | Google Gemini | free tier | untested adapter (no key during development); uses the `gemini-flash-latest` alias | `GEMINI_API_KEY` |
 | Storyboard | Ollama | local | verified with llama3.1:8b | install Ollama, pull a model |
 | Storyboard | Claude (Anthropic) | paid | untested adapter; uses server-side refusal fallbacks | `ant auth login` or `ANTHROPIC_API_KEY` |
 | Storyboard | OpenAI-compatible | paid or free | untested adapter | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` |
 | Voice | Microsoft Edge voices (msedge-tts) | free | verified, 300+ voices with word timings | none |
 | Voice | ElevenLabs | paid | untested adapter | `ELEVENLABS_API_KEY` |
 | Illustrations | Iconify, Microsoft Fluent Emoji (MIT) | free | verified | none |
-| Images | Pollinations (FLUX) | free | verified; keyless images carry a small "pollinations.ai" mark | none |
+| Images | Pollinations (FLUX) | free | verified; keyless images carry a small "pollinations.ai" mark | none, or `POLLINATIONS_API_KEY` |
 | Images | fal.ai | paid | untested adapter | `FAL_KEY`, `FAL_IMAGE_MODEL` |
 | Video clips | fal.ai image-to-video | paid | untested adapter | `FAL_KEY`, `FAL_VIDEO_MODEL` |
 | Music | Ambient pad made by FFmpeg | free | verified | none |

@@ -17,7 +17,7 @@ function ProviderStatus({ list, kind, id }: { list: ProviderInfo[]; kind: string
   return (
     <span className={`provider-status ${p.unavailable ? 'warn' : 'ok'}`}>
       <span className={`cost cost-${p.cost}`}>{costLabel[p.cost]}</span> {p.unavailable ?? p.note}
-      {p.unavailable?.includes('Settings') && <> <a href="#/settings">Open Settings</a></>}
+      {p.unavailable?.includes('Setup') && <> <a href="#/settings">Open Setup</a></>}
     </span>
   );
 }

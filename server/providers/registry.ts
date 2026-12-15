@@ -1,11 +1,11 @@
 // The single place that knows which providers exist. Adding a service = write an adapter, list it here.
-import { anthropicLLM, ollamaLLM, openaiLLM, pollinationsLLM } from './llm.ts';
+import { anthropicLLM, geminiLLM, ollamaLLM, openaiLLM, pollinationsLLM } from './llm.ts';
 import { edgeTTS, elevenLabsTTS } from './tts.ts';
 import { ambientMusic, elevenLabsMusic, falImage, falVideo, pollinationsImage } from './media.ts';
 import type { ImageProvider, LLMProvider, MusicProvider, Provider, TTSProvider, VideoProvider } from './types.ts';
 
 export const providers: Provider[] = [
-  pollinationsLLM, ollamaLLM, anthropicLLM, openaiLLM,
+  pollinationsLLM, ollamaLLM, geminiLLM, anthropicLLM, openaiLLM,
   edgeTTS, elevenLabsTTS,
   pollinationsImage, falImage,
   falVideo,

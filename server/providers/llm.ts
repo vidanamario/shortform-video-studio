@@ -14,11 +14,11 @@ function openAICompatible(o: {
   return {
     kind: 'llm', id: o.id, name: o.name, cost: o.cost, verified: o.verified, note: o.note,
     async unavailable() {
-      if (o.needsKey && !o.key()) return 'Add the API key in Settings.';
-      if (!o.model()) return 'Add a model name in Settings.';
+      if (o.needsKey && !o.key()) return 'Add the API key in Setup.';
+      if (!o.model()) return 'Add a model name in Setup.';
       if (o.id === 'ollama') {
         try { await fetch(o.url().replace(/\/v1\/chat\/completions$/, '/api/tags'), { signal: AbortSignal.timeout(1500) }); }
-        catch { return 'Ollama is not running. Start it with "ollama serve".'; }
+        catch { return 'Ollama is not installed or not running. Open Setup to install it (free).'; }
       }
       return null;
     },
@@ -42,18 +42,52 @@ function openAICompatible(o: {
 
 const e = config.env;
 
-export const pollinationsLLM = openAICompatible({
-  id: 'pollinations', name: 'Pollinations (free)', cost: 'free', verified: true,
-  note: 'Free, no key, rate-limited per IP. Good for drafts.',
-  url: () => 'https://text.pollinations.ai/openai', key: () => '',
-  model: () => e('POLLINATIONS_MODEL', 'openai'), needsKey: false, jsonMode: false,
-});
-
 export const ollamaLLM = openAICompatible({
   id: 'ollama', name: 'Ollama (local)', cost: 'local', verified: true, note: 'Runs on your machine. Free and private.',
   url: () => `${e('OLLAMA_BASE_URL', 'http://localhost:11434/v1')}/chat/completions`, key: () => '', model: () => e('OLLAMA_MODEL', 'llama3.1:8b'),
   needsKey: false, jsonMode: true,
 });
+
+// Keyless: one reply every 45 seconds per network. A Pollinations account key lifts that and unlocks gen.pollinations.ai.
+export const pollinationsKeyed = openAICompatible({
+  id: 'pollinations', name: 'Pollinations (free)', cost: 'free', verified: true,
+  url: () => 'https://gen.pollinations.ai/v1/chat/completions', key: () => e('POLLINATIONS_API_KEY'),
+  model: () => e('POLLINATIONS_MODEL', 'openai'), needsKey: true, jsonMode: false,
+});
+export const pollinationsKeyless = openAICompatible({
+  id: 'pollinations', name: 'Pollinations (free)', cost: 'free', verified: true,
+  url: () => 'https://text.pollinations.ai/openai', key: () => '', model: () => 'openai', needsKey: false, jsonMode: false,
+});
+
+// Google's free tier, with a key anyone with a Google account can make. The -latest alias follows Google's
+// current Flash model, so the name does not go stale.
+export const geminiLLM = openAICompatible({
+  id: 'gemini', name: 'Google Gemini (free tier)', cost: 'free', verified: false,
+  note: 'Free with a Google account: make a key at aistudio.google.com/apikey and paste it in Setup.',
+  url: () => 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: () => e('GEMINI_API_KEY'),
+  model: () => e('GEMINI_MODEL', 'gemini-flash-latest'), needsKey: true, jsonMode: false,
+});
+
+// The default writer. Pollinations sometimes renames its free models or refuses long requests without a key (users
+// saw `400 Invalid model or alias`), so it tries every free writer that is set up, in this order. The first error is shown.
+export const pollinationsLLM: LLMProvider = {
+  ...pollinationsKeyless,
+  name: 'Free writer (automatic)',
+  note: 'Tries Pollinations, then your free Gemini or Pollinations key, then Ollama: whichever works. Set them up in Setup.',
+  async complete(system, user) {
+    const chain = [
+      ...(e('POLLINATIONS_API_KEY') ? [pollinationsKeyed] : []),
+      ...(e('GEMINI_API_KEY') ? [geminiLLM] : []),
+      pollinationsKeyless,
+    ];
+    if (!(await ollamaLLM.unavailable())) chain.push(ollamaLLM);
+    let first: unknown;
+    for (const p of chain) {
+      try { return await p.complete(system, user); } catch (err) { first ??= err; }
+    }
+    throw first;
+  },
+};
 
 export const openaiLLM = openAICompatible({
   id: 'openai', name: 'OpenAI-compatible API', cost: 'paid', verified: false,
@@ -72,7 +106,7 @@ export const anthropicLLM: LLMProvider = {
   kind: 'llm', id: 'anthropic', name: 'Claude (Anthropic)', cost: 'paid', verified: false,
   note: 'Best storyboards. Uses ANTHROPIC_MODEL (default claude-opus-5-5).',
   async unavailable() {
-    return hasAnthropicCredentials() ? null : 'Add your Claude API key in Settings, or run "ant auth login".';
+    return hasAnthropicCredentials() ? null : 'Add your Claude API key in Setup, or run "ant auth login".';
   },
   async complete(system, user) {
     const client = new Anthropic();

@@ -115,6 +115,7 @@ input[type='range'] { padding: 0; border: 0; accent-color: var(--ink); }
 .props .field-label { font-size: 14px; padding: 6px 0; }
 .props .field > :not(.field-label) { grid-column: 2; }
 .props .field-hint, .props .provider-status { padding: 0 9px 6px; }
+.props .check > .provider-status { padding-top: 8px; }
 .props input, .props select, .props textarea { border-color: transparent; }
 .props input:hover, .props select:hover, .props textarea:hover { background-color: var(--hover); }
 .props input:focus, .props select:focus, .props textarea:focus { border-color: var(--line-strong); background-color: var(--bg); }

@@ -63,7 +63,7 @@ export async function call(service: string, url: string, init: RequestInit = {},
       return call(service, url, init, timeoutMs, retries - 1);
     }
     let detail = text.slice(0, 300);
-    try { const j = JSON.parse(text); detail = String(j.error?.message ?? j.detail?.message ?? j.detail ?? j.message ?? j.error ?? detail).slice(0, 300); } catch { /* not JSON */ }
+    try { const parsed = JSON.parse(text), j = Array.isArray(parsed) ? parsed[0] : parsed; detail = String(j.error?.message ?? j.detail?.message ?? j.detail ?? j.message ?? j.error ?? detail).slice(0, 300); } catch { /* not JSON */ }
     const hint = res.status === 401 || res.status === 403 ? ' Check the API key.' : res.status === 429 || res.status === 503 || (res.status === 402 && asked) ? ' The service is busy: try again in a minute or pick another provider.' : '';
     throw new Error(`${service} returned ${res.status}: ${detail}${hint}`);
   }

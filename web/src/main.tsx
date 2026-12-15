@@ -24,7 +24,7 @@ function Sidebar({ projects, route }: { projects: Project[]; route: Route }) {
       <a className="side-head" href="#/"><span className="logo" aria-hidden>S</span>Shortform Studio</a>
       <a className={`side-item${route.view === 'new' ? ' on' : ''}`} href="#/new"><span className="side-icon" aria-hidden>+</span>New video</a>
       <a className={`side-item${route.view === 'home' ? ' on' : ''}`} href="#/"><span className="side-icon" aria-hidden>▦</span>All videos</a>
-      <a className={`side-item${route.view === 'settings' ? ' on' : ''}`} href="#/settings"><span className="side-icon" aria-hidden>⚙</span>Settings and API keys</a>
+      <a className={`side-item${route.view === 'settings' ? ' on' : ''}`} href="#/settings"><span className="side-icon" aria-hidden>⚙</span>Setup and API keys</a>
       {projects.length > 0 && <span className="side-label">Recent</span>}
       <div className="side-list">
         {projects.slice(0, 30).map((p) => (
@@ -64,5 +64,8 @@ function App() {
     </div>
   );
 }
+
+// The first visit lands on Setup, which checks the free tools and offers the optional ones.
+if (!location.hash && !localStorage.getItem('setupSeen')) { localStorage.setItem('setupSeen', '1'); location.hash = '#/settings'; }
 
 createRoot(document.getElementById('root')!).render(<App />);
